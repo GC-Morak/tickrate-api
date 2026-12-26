@@ -1,18 +1,33 @@
 package com.morak720.tickrateapi.data;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+
 import java.util.ArrayList;
 import java.util.List;
 
 public class TickRateSavedData extends SavedData {
+    public static final Codec<TickRateSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            TickRateArea.CODEC.listOf().optionalFieldOf("Areas", List.of()).forGetter(data -> data.areas)
+    ).apply(instance, TickRateSavedData::new));
+
+    public static final SavedDataType<TickRateSavedData> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath("tickrateapi", "areas"),
+            TickRateSavedData::new,
+            CODEC
+    );
+
     private final List<TickRateArea> areas = new ArrayList<>();
 
     public TickRateSavedData() {}
+
+    public TickRateSavedData(List<TickRateArea> areas) {
+        this.areas.addAll(areas);
+    }
 
     public void addArea(TickRateArea area) {
         this.areas.add(area);
@@ -33,36 +48,7 @@ public class TickRateSavedData extends SavedData {
         return areas;
     }
 
-    @Override
-    public CompoundTag save(CompoundTag compoundTag, HolderLookup.Provider provider) {
-        ListTag list = new ListTag();
-        for (TickRateArea area : areas) {
-            list.add(area.save());
-        }
-        compoundTag.put("Areas", list);
-        return compoundTag;
-    }
-
-    public static TickRateSavedData load(CompoundTag compoundTag, HolderLookup.Provider provider) {
-        TickRateSavedData data = new TickRateSavedData();
-        if (compoundTag.contains("Areas", Tag.TAG_LIST)) {
-            ListTag list = compoundTag.getList("Areas", Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                data.areas.add(TickRateArea.load(list.getCompound(i)));
-            }
-        }
-        return data;
-    }
-
-    public static SavedData.Factory<TickRateSavedData> factory() {
-        return new SavedData.Factory<>(
-            TickRateSavedData::new,
-            TickRateSavedData::load,
-            null
-        );
-    }
-
     public static TickRateSavedData get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(factory(), "tickrateapi_areas");
+        return level.getDataStorage().computeIfAbsent(TYPE);
     }
 }

@@ -1,6 +1,9 @@
 package com.morak720.tickrateapi.data;
 
-import net.minecraft.nbt.CompoundTag;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.UUIDUtil;
+
 import java.util.UUID;
 
 public class TickRateArea {
@@ -9,6 +12,16 @@ public class TickRateArea {
         PLAYER,
         ALL
     }
+
+    public static final Codec<TickRateArea> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("ChunkX").forGetter(TickRateArea::getChunkX),
+            Codec.INT.fieldOf("ChunkZ").forGetter(TickRateArea::getChunkZ),
+            Codec.INT.fieldOf("Radius").forGetter(TickRateArea::getRadius),
+            Codec.INT.fieldOf("TargetTickRate").forGetter(TickRateArea::getTargetTickRate),
+            UUIDUtil.CODEC.fieldOf("CreatorUuid").forGetter(TickRateArea::getCreatorUuid),
+            Codec.BOOL.fieldOf("ToggleOnLeave").forGetter(TickRateArea::isToggleOnLeave),
+            Codec.STRING.optionalFieldOf("TargetType", TargetType.WORLD.name()).forGetter(area -> area.getTargetType().name())
+    ).apply(instance, TickRateArea::fromCodec));
 
     private final int chunkX;
     private final int chunkZ;
@@ -30,6 +43,16 @@ public class TickRateArea {
         this.creatorUuid = creatorUuid;
         this.toggleOnLeave = toggleOnLeave;
         this.targetType = targetType;
+    }
+
+    private static TickRateArea fromCodec(int chunkX, int chunkZ, int radius, int targetTickRate, UUID creatorUuid, boolean toggleOnLeave, String targetTypeName) {
+        TargetType targetType = TargetType.WORLD;
+        try {
+            targetType = TargetType.valueOf(targetTypeName);
+        } catch (IllegalArgumentException ignored) {
+            targetType = TargetType.WORLD;
+        }
+        return new TickRateArea(chunkX, chunkZ, radius, targetTickRate, creatorUuid, toggleOnLeave, targetType);
     }
 
     public int getChunkX() {
@@ -58,37 +81,5 @@ public class TickRateArea {
 
     public TargetType getTargetType() {
         return targetType;
-    }
-
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putInt("ChunkX", chunkX);
-        tag.putInt("ChunkZ", chunkZ);
-        tag.putInt("Radius", radius);
-        tag.putInt("TargetTickRate", targetTickRate);
-        tag.putUUID("CreatorUuid", creatorUuid);
-        tag.putBoolean("ToggleOnLeave", toggleOnLeave);
-        tag.putString("TargetType", targetType.name());
-        return tag;
-    }
-
-    public static TickRateArea load(CompoundTag tag) {
-        TargetType targetType = TargetType.WORLD;
-        if (tag.contains("TargetType")) {
-            try {
-                targetType = TargetType.valueOf(tag.getString("TargetType"));
-            } catch (IllegalArgumentException e) {
-                targetType = TargetType.WORLD;
-            }
-        }
-        return new TickRateArea(
-            tag.getInt("ChunkX"),
-            tag.getInt("ChunkZ"),
-            tag.getInt("Radius"),
-            tag.getInt("TargetTickRate"),
-            tag.getUUID("CreatorUuid"),
-            tag.getBoolean("ToggleOnLeave"),
-            targetType
-        );
     }
 }

@@ -4,12 +4,12 @@ import com.morak720.tickrateapi.data.CustomTimer;
 import com.morak720.tickrateapi.data.TickRateArea;
 import com.morak720.tickrateapi.network.TimerSyncPayload;
 import com.morak720.tickrateapi.util.TickRateAreaUtil;
-import net.minecraft.Util;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -95,11 +95,6 @@ public class LevelMixin {
 
     @Unique
     private void tickrateapi$syncTimer(ServerLevel level, Entity entity, int targetTickrate, boolean isReset) {
-        TimerSyncPayload payload = new TimerSyncPayload(entity.getUUID(), targetTickrate, isReset);
-        ClientboundCustomPayloadPacket packet = new ClientboundCustomPayloadPacket(payload);
-        level.getChunkSource().broadcastAndSend(entity, packet);
-        if (entity instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            serverPlayer.connection.send(packet);
-        }
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, new TimerSyncPayload(entity.getUUID(), targetTickrate, isReset));
     }
 }

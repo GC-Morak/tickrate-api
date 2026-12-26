@@ -25,8 +25,8 @@ public class TickRateAreaUtil {
         ChunkPos entityChunk = entity.chunkPosition();
 
         for (TickRateArea area : data.getAreas()) {
-            int distX = Math.abs(entityChunk.x - area.getChunkX());
-            int distZ = Math.abs(entityChunk.z - area.getChunkZ());
+            int distX = Math.abs(entityChunk.x() - area.getChunkX());
+            int distZ = Math.abs(entityChunk.z() - area.getChunkZ());
 
             if (distX <= area.getRadius() && distZ <= area.getRadius()) {
                 return area;

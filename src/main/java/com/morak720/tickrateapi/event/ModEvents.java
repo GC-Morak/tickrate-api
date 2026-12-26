@@ -7,23 +7,21 @@ import com.morak720.tickrateapi.data.TickRateArea;
 import com.morak720.tickrateapi.data.TickRateSavedData;
 import com.morak720.tickrateapi.network.TimerSyncPayload;
 import com.morak720.tickrateapi.util.TickRateAreaUtil;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
 
-@EventBusSubscriber(modid = TickRateAPI.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
+@EventBusSubscriber(modid = TickRateAPI.MOD_ID)
 public class ModEvents {
 
     @SubscribeEvent
@@ -38,7 +36,7 @@ public class ModEvents {
         }
 
         ServerPlayer player = (ServerPlayer) event.getEntity();
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         TickRateSavedData data = TickRateSavedData.get(level);
 
         List<TickRateArea> toRemove = new ArrayList<>();
@@ -46,8 +44,8 @@ public class ModEvents {
 
         for (TickRateArea area : data.getAreas()) {
             if (area.isToggleOnLeave() && area.getCreatorUuid().equals(player.getUUID())) {
-                int distX = Math.abs(playerChunk.x - area.getChunkX());
-                int distZ = Math.abs(playerChunk.z - area.getChunkZ());
+                int distX = Math.abs(playerChunk.x() - area.getChunkX());
+                int distZ = Math.abs(playerChunk.z() - area.getChunkZ());
 
                 if (distX > area.getRadius() || distZ > area.getRadius()) {
                     toRemove.add(area);
@@ -69,7 +67,7 @@ public class ModEvents {
         }
 
         ServerPlayer player = (ServerPlayer) event.getEntity();
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         TickRateSavedData data = TickRateSavedData.get(level);
 
         List<TickRateArea> toRemove = new ArrayList<>();
@@ -95,8 +93,7 @@ public class ModEvents {
         CustomTimer timer = TickRateAreaUtil.getServerTimer(trackedEntity.getUUID());
         if (timer != null) {
             ServerPlayer player = (ServerPlayer) event.getEntity();
-            TimerSyncPayload payload = new TimerSyncPayload(trackedEntity.getUUID(), (int) timer.getTickrate(), false);
-            player.connection.send(new ClientboundCustomPayloadPacket(payload));
+            PacketDistributor.sendToPlayer(player, new TimerSyncPayload(trackedEntity.getUUID(), (int) timer.getTickrate(), false));
         }
     }
 }

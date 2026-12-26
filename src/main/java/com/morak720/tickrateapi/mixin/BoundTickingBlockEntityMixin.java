@@ -22,7 +22,7 @@ public class BoundTickingBlockEntityMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     public void onTick(CallbackInfo ci) {
         Level level = this$0.getLevel();
-        
+
         // 1. Isola totalmente o lado do cliente
         if (level.isClientSide()) {
             return;
@@ -34,18 +34,18 @@ public class BoundTickingBlockEntityMixin {
 
         TickingBlockEntity ticker = (TickingBlockEntity) (Object) this;
         BlockPos pos = ticker.getPos();
-        ChunkPos chunkPos = new ChunkPos(pos);
+        ChunkPos chunkPos = ChunkPos.containing(pos);
 
         for (TickRateArea area : data.getAreas()) {
-            int distX = Math.abs(chunkPos.x - area.getChunkX());
-            int distZ = Math.abs(chunkPos.z - area.getChunkZ());
-            
+            int distX = Math.abs(chunkPos.x() - area.getChunkX());
+            int distZ = Math.abs(chunkPos.z() - area.getChunkZ());
+
             if (distX <= area.getRadius() && distZ <= area.getRadius()) {
                 TickRateArea.TargetType targetType = area.getTargetType();
                 if (targetType == TickRateArea.TargetType.WORLD || targetType == TickRateArea.TargetType.ALL) {
                     long tickCount = serverLevel.getServer().getTickCount();
                     int targetTickRate = area.getTargetTickRate();
-                    
+
                     // Fórmula de tick rate fracionado aplicada ao tick do BlockEntity no servidor
                     if (((tickCount * targetTickRate) % 20) >= targetTickRate) {
                         ci.cancel(); // Pula o tick de máquinas/fornalhas/etc. nesta rodada

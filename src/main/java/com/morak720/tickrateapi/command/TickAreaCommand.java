@@ -11,7 +11,6 @@ import com.morak720.tickrateapi.data.TickRateSavedData;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -20,8 +19,8 @@ import java.util.UUID;
 public class TickAreaCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
-                Commands.literal("tick")
-                        .requires(source -> source.hasPermission(2)) // Exige privilégios de operador (OP nível 2)
+                Commands.literal("tickrate")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)) // Equivale ao antigo OP nível 2
                         .then(Commands.literal("area")
                                 .then(Commands.argument("target_tick_rate", IntegerArgumentType.integer(1, 20))
                                         .then(Commands.argument("chunk_radius", IntegerArgumentType.integer(0))
@@ -49,8 +48,8 @@ public class TickAreaCommand {
         int targetTickRate = IntegerArgumentType.getInteger(context, "target_tick_rate");
         int chunkRadius = IntegerArgumentType.getInteger(context, "chunk_radius");
 
-        ServerLevel level = player.serverLevel();
-        ChunkPos centerChunk = new ChunkPos(player.blockPosition());
+        ServerLevel level = player.level();
+        ChunkPos centerChunk = ChunkPos.containing(player.blockPosition());
         UUID creatorUuid = player.getUUID();
 
         TickRateArea.TargetType targetType;
@@ -62,7 +61,7 @@ public class TickAreaCommand {
 
         // Registra a nova área no banco de dados persistente da dimensão atual
         TickRateSavedData data = TickRateSavedData.get(level);
-        TickRateArea area = new TickRateArea(centerChunk.x, centerChunk.z, chunkRadius, targetTickRate, creatorUuid,
+        TickRateArea area = new TickRateArea(centerChunk.x(), centerChunk.z(), chunkRadius, targetTickRate, creatorUuid,
                 toggleOnLeave, targetType);
         data.addArea(area);
 

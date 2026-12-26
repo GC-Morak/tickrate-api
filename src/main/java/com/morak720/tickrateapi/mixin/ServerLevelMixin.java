@@ -23,15 +23,15 @@ public class ServerLevelMixin {
         ChunkPos chunkPos = chunk.getPos();
 
         for (TickRateArea area : data.getAreas()) {
-            int distX = Math.abs(chunkPos.x - area.getChunkX());
-            int distZ = Math.abs(chunkPos.z - area.getChunkZ());
-            
+            int distX = Math.abs(chunkPos.x() - area.getChunkX());
+            int distZ = Math.abs(chunkPos.z() - area.getChunkZ());
+
             if (distX <= area.getRadius() && distZ <= area.getRadius()) {
                 TickRateArea.TargetType targetType = area.getTargetType();
                 if (targetType == TickRateArea.TargetType.WORLD || targetType == TickRateArea.TargetType.ALL) {
                     long tickCount = level.getServer().getTickCount();
                     int targetTickRate = area.getTargetTickRate();
-                    
+
                     // Fórmula de tick rate fracionado aplicada ao tick do chunk
                     if (((tickCount * targetTickRate) % 20) >= targetTickRate) {
                         ci.cancel(); // Pula os ticks casuais (física, plantações, fluidos)
