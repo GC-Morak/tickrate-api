@@ -7,7 +7,6 @@ import com.morak720.tickrateapi.util.TickRateAreaUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +32,8 @@ public class LevelMixin {
                 ci.cancel(); // Cancela o tick padrão do cliente
 
                 int ticksToRun = timer.advanceTime(Util.getMillis());
-                for (int i = 0; i < Math.min(10, ticksToRun); i++) {
+                int maxTicks = TickRateAreaUtil.maxTicksPerCall(timer.getTickrate());
+                for (int i = 0; i < Math.min(maxTicks, ticksToRun); i++) {
                     tickConsumer.accept(entity);
                 }
             }
@@ -46,43 +46,24 @@ public class LevelMixin {
         UUID uuid = entity.getUUID();
 
         if (activeArea != null) {
-            boolean shouldSlow = false;
-            TickRateArea.TargetType targetType = activeArea.getTargetType();
-            if (entity instanceof Player) {
-                if (targetType == TickRateArea.TargetType.PLAYER || targetType == TickRateArea.TargetType.ALL) {
-                    shouldSlow = true;
-                }
-            } else {
-                if (targetType == TickRateArea.TargetType.WORLD || targetType == TickRateArea.TargetType.ALL) {
-                    shouldSlow = true;
-                }
+            ci.cancel(); // Cancela o tick padrão do servidor
+
+            CustomTimer timer = TickRateAreaUtil.getServerTimer(uuid);
+            int targetTickrate = activeArea.getTargetTickRate();
+
+            if (timer == null) {
+                timer = new CustomTimer(targetTickrate, Util.getMillis());
+                TickRateAreaUtil.putServerTimer(uuid, timer);
+                tickrateapi$syncTimer(serverLevel, entity, targetTickrate, false);
+            } else if (timer.getTickrate() != targetTickrate) {
+                timer.updateTickrate(targetTickrate);
+                tickrateapi$syncTimer(serverLevel, entity, targetTickrate, false);
             }
 
-            if (shouldSlow) {
-                ci.cancel(); // Cancela o tick padrão do servidor
-
-                CustomTimer timer = TickRateAreaUtil.getServerTimer(uuid);
-                int targetTickrate = activeArea.getTargetTickRate();
-
-                if (timer == null) {
-                    timer = new CustomTimer(targetTickrate, Util.getMillis());
-                    TickRateAreaUtil.putServerTimer(uuid, timer);
-                    tickrateapi$syncTimer(serverLevel, entity, targetTickrate, false);
-                } else if (timer.getTickrate() != targetTickrate) {
-                    timer.updateTickrate(targetTickrate);
-                    tickrateapi$syncTimer(serverLevel, entity, targetTickrate, false);
-                }
-
-                int ticksToRun = timer.advanceTime(Util.getMillis());
-                for (int i = 0; i < Math.min(10, ticksToRun); i++) {
-                    tickConsumer.accept(entity);
-                }
-            } else {
-                CustomTimer timer = TickRateAreaUtil.getServerTimer(uuid);
-                if (timer != null) {
-                    TickRateAreaUtil.removeServerTimer(uuid);
-                    tickrateapi$syncTimer(serverLevel, entity, 20, true);
-                }
+            int ticksToRun = timer.advanceTime(Util.getMillis());
+            int maxTicks = TickRateAreaUtil.maxTicksPerCall(timer.getTickrate());
+            for (int i = 0; i < Math.min(maxTicks, ticksToRun); i++) {
+                tickConsumer.accept(entity);
             }
         } else {
             CustomTimer timer = TickRateAreaUtil.getServerTimer(uuid);

@@ -1,7 +1,7 @@
 package com.morak720.tickrateapi.mixin;
 
 import com.morak720.tickrateapi.data.TickRateArea;
-import com.morak720.tickrateapi.data.TickRateSavedData;
+import com.morak720.tickrateapi.util.TickRateAreaUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -11,6 +11,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -19,39 +20,43 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class BoundTickingBlockEntityMixin {
     @Shadow @Final LevelChunk this$0;
 
+    @Unique
+    private boolean tickrateapi$accelerating;
+
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     public void onTick(CallbackInfo ci) {
         Level level = this$0.getLevel();
 
         // 1. Isola totalmente o lado do cliente
-        if (level.isClientSide()) {
+        if (level.isClientSide() || this.tickrateapi$accelerating) {
             return;
         }
 
         // Lado do Servidor
         ServerLevel serverLevel = (ServerLevel) level;
-        TickRateSavedData data = TickRateSavedData.get(serverLevel);
-
         TickingBlockEntity ticker = (TickingBlockEntity) (Object) this;
         BlockPos pos = ticker.getPos();
         ChunkPos chunkPos = ChunkPos.containing(pos);
 
-        for (TickRateArea area : data.getAreas()) {
-            int distX = Math.abs(chunkPos.x() - area.getChunkX());
-            int distZ = Math.abs(chunkPos.z() - area.getChunkZ());
+        TickRateArea area = TickRateAreaUtil.getActiveWorldArea(serverLevel, chunkPos);
+        if (area == null) {
+            return;
+        }
 
-            if (distX <= area.getRadius() && distZ <= area.getRadius()) {
-                TickRateArea.TargetType targetType = area.getTargetType();
-                if (targetType == TickRateArea.TargetType.WORLD || targetType == TickRateArea.TargetType.ALL) {
-                    long tickCount = serverLevel.getServer().getTickCount();
-                    int targetTickRate = area.getTargetTickRate();
+        int ticksToRun = TickRateAreaUtil.localTicksThisServerTick(serverLevel.getServer().getTickCount(), area.getBlockTickRate());
+        if (ticksToRun <= 0) {
+            ci.cancel(); // Pula o tick de máquinas/fornalhas/etc. nesta rodada
+            return;
+        }
 
-                    // Fórmula de tick rate fracionado aplicada ao tick do BlockEntity no servidor
-                    if (((tickCount * targetTickRate) % 20) >= targetTickRate) {
-                        ci.cancel(); // Pula o tick de máquinas/fornalhas/etc. nesta rodada
-                    }
+        if (ticksToRun > 1) {
+            this.tickrateapi$accelerating = true;
+            try {
+                for (int i = 1; i < ticksToRun; i++) {
+                    ticker.tick();
                 }
-                break;
+            } finally {
+                this.tickrateapi$accelerating = false;
             }
         }
     }
